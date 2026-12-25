@@ -1,0 +1,60 @@
+{
+	"name": "n8n-nodes-compatify",
+	"version": "0.1.0",
+	"description": "n8n node for Compatify. Checks whether an accessory works with a specific device.",
+	"license": "MIT",
+	"homepage": "https://compatify.io",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"compatify",
+		"compatibility",
+		"accessories",
+		"ecommerce",
+		"product data",
+		"shopping"
+	],
+	"author": {
+		"name": "Compatify",
+		"email": "hello@compatify.io"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/CompatifyIO/n8n-nodes-compatify.git"
+	},
+	"bugs": {
+		"url": "https://github.com/CompatifyIO/n8n-nodes-compatify/issues"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/CompatifyApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/Compatify/Compatify.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "^1.7.4",
+		"eslint": "9.32.0",
+		"prettier": "3.6.2",
+		"release-it": "^21.1.0",
+		"typescript": "5.9.2"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}
