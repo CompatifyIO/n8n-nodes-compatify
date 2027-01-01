@@ -1,0 +1,361 @@
+name: Update to 0.1.2
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/update-n8n.yml]
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: README.md
+        run: |
+          cat > README.md <<'END_FILE'
+          # n8n-nodes-compatify
+
+          This is a verified n8n community node for [Compatify](https://compatify.io). It checks whether an accessory works with a specific device before you list it, recommend it or buy it.
+
+          It covers chargers, cables, cases, screen protectors, watch bands, earbuds, docks, SSDs, ink, filters, coffee pods, mounts and PC parts.
+
+          [Installation](#installation) · [Credentials](#credentials) · [How to use it](#how-to-use-it) · [Resources](#resources)
+
+          ## Installation
+
+          **On n8n Cloud:** open the nodes panel, search for **Compatify** and add it. If it doesn't show up, turn on **Verified Community Nodes** in your Admin Panel and restart your instance.
+
+          **On your own n8n:** go to **Settings**, then **Community Nodes**, then **Install**. Enter `n8n-nodes-compatify`.
+
+          See n8n's [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) for other ways to install.
+
+          ## Credentials
+
+          1. Get an API key at https://compatify.io/signup
+          2. In n8n, create a new **Compatify API** credential
+          3. Paste the key and save
+
+          ## How to use it
+
+          Add the **Compatify** node and fill in two fields:
+
+          - **Accessory:** the exact name or model number, such as `HP 67XL ink`
+          - **Device:** the exact name or model number, such as `HP DeskJet 2755e`
+
+          You get back one of three answers:
+
+          | Answer | What it means |
+          | --- | --- |
+          | `yes` | It works |
+          | `no` | It doesn't work |
+          | `unknown` | Compatify hasn't confirmed that pair. Don't treat it as a yes or a no |
+
+          You also get the source it was checked against, a confidence score, the date it was last checked and a `note` when there's a limit, such as "for PS4 games only". Turn off **Simplify** to get the full response.
+
+          ### Use it with an AI agent
+
+          Add Compatify as a tool on an **AI Agent** node and let the agent fill in **Accessory** and **Device**. This works well in the system message:
+
+          ```text
+          Before you recommend an accessory, check it with Compatify.
+          Say yes or no first, then any limit in the note, then the source.
+          If the answer is unknown, say it couldn't be confirmed. Don't guess.
+          ```
+
+          ### Good to know
+
+          - Use exact model names. "iPhone 17 Pro" and "iPhone 17" are different devices.
+          - When a customer sees the answer, add "Compatibility data by Compatify" with a link to https://compatify.io.
+          - The node sends the accessory and device names to Compatify and nothing else.
+
+          ## Compatibility
+
+          Built and checked with n8n's node tool, version 1.7.4.
+
+          ## Resources
+
+          - [Compatify docs](https://compatify.io/docs)
+          - [Terms of Data Use](https://compatify.io/terms)
+          - [n8n community nodes](https://docs.n8n.io/integrations/#community-nodes)
+          - Questions: hello@compatify.io
+
+          ## License
+
+          The code in this package is under the [MIT License](LICENSE.md). The Compatify service, its data and its answers are not. They are covered by the [Terms of Data Use](https://compatify.io/terms).
+          END_FILE
+      - name: nodes/Compatify/Compatify.node.ts
+        run: |
+          cat > nodes/Compatify/Compatify.node.ts <<'END_FILE'
+          import type {
+          	IDataObject,
+          	IExecuteFunctions,
+          	INodeExecutionData,
+          	INodeType,
+          	INodeTypeDescription,
+          	JsonObject,
+          } from 'n8n-workflow';
+          import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+
+          const MIN_CONFIDENCE = 0.7;
+
+          // Notes start with a label nobody needs here. The few that hold internal codes are left out.
+          function readNote(notes: unknown): string | null {
+          	const note = typeof notes === 'string' ? notes.replace(/^Compatify record:/, '').trim() : '';
+          	return note && !/\w_\w/.test(note) ? note : null;
+          }
+
+          function simplify(accessory: string, device: string, data: IDataObject): IDataObject {
+          	const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
+          	const confirmed =
+          		typeof data.compatible === 'boolean' && confidence >= MIN_CONFIDENCE && !data.under_review;
+
+          	let answer = 'unknown';
+          	if (confirmed) answer = data.compatible ? 'yes' : 'no';
+
+          	return {
+          		answer,
+          		note: confirmed ? readNote(data.notes) : null,
+          		accessory,
+          		device,
+          		source: confirmed ? (data.source_name ?? null) : null,
+          		confidence,
+          		lastVerifiedAt: data.last_verified_at ?? null,
+          		checkedRecently: data.freshness_status === 'fresh',
+          		underReview: data.under_review === true,
+          	};
+          }
+
+          export class Compatify implements INodeType {
+          	description: INodeTypeDescription = {
+          		displayName: 'Compatify',
+          		name: 'compatify',
+          		icon: {
+          			light: 'file:../../icons/compatify.svg',
+          			dark: 'file:../../icons/compatify.dark.svg',
+          		},
+          		group: ['transform'],
+          		version: 1,
+          		subtitle: '={{$parameter["accessory"] + " + " + $parameter["device"]}}',
+          		description: 'Check whether an accessory works with a specific device',
+          		defaults: {
+          			name: 'Compatify',
+          		},
+          		usableAsTool: true,
+          		inputs: [NodeConnectionTypes.Main],
+          		outputs: [NodeConnectionTypes.Main],
+          		credentials: [
+          			{
+          				name: 'compatifyApi',
+          				required: true,
+          			},
+          		],
+          		properties: [
+          			{
+          				displayName: 'Operation',
+          				name: 'operation',
+          				type: 'options',
+          				noDataExpression: true,
+          				options: [
+          					{
+          						name: 'Check Compatibility',
+          						value: 'check',
+          						description: 'Check whether an accessory works with a specific device',
+          						action: 'Check compatibility',
+          					},
+          				],
+          				default: 'check',
+          			},
+          			{
+          				displayName: 'Accessory',
+          				name: 'accessory',
+          				type: 'string',
+          				required: true,
+          				default: '',
+          				placeholder: 'e.g. HP 67XL ink',
+          				description: 'The exact name or model number of the accessory',
+          				displayOptions: { show: { operation: ['check'] } },
+          			},
+          			{
+          				displayName: 'Device',
+          				name: 'device',
+          				type: 'string',
+          				required: true,
+          				default: '',
+          				placeholder: 'e.g. HP DeskJet 2755e',
+          				description: 'The exact name or model number of the device',
+          				displayOptions: { show: { operation: ['check'] } },
+          			},
+          			{
+          				displayName: 'Simplify',
+          				name: 'simplify',
+          				type: 'boolean',
+          				default: true,
+          				description:
+          					'Whether to return a simplified version of the response instead of the raw data',
+          				displayOptions: { show: { operation: ['check'] } },
+          			},
+          		],
+          	};
+
+          	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+          		const items = this.getInputData();
+          		const returnData: INodeExecutionData[] = [];
+
+          		for (let i = 0; i < items.length; i++) {
+          			try {
+          				const accessory = (this.getNodeParameter('accessory', i) as string).trim();
+          				const device = (this.getNodeParameter('device', i) as string).trim();
+          				const returnSimplified = this.getNodeParameter('simplify', i) as boolean;
+
+          				if (!accessory || !device) {
+          					throw new NodeOperationError(
+          						this.getNode(),
+          						`'${accessory ? 'Device' : 'Accessory'}' is empty [Item ${i}]`,
+          						{ itemIndex: i, description: 'Enter an exact product name or model number.' },
+          					);
+          				}
+
+          				const response = (await this.helpers.httpRequestWithAuthentication.call(
+          					this,
+          					'compatifyApi',
+          					{
+          						method: 'POST',
+          						url: 'https://api.compatify.io/v1/query',
+          						body: { query: `Does ${accessory} work with ${device}?` },
+          						json: true,
+          						timeout: 30000,
+          						returnFullResponse: true,
+          						ignoreHttpStatusErrors: { ignore: true, except: [400, 401, 402, 403, 429, 500, 502, 503, 504] },
+          					},
+          				)) as { statusCode: number; body: IDataObject };
+
+          				// 404 means the product isn't covered, so the answer is unknown.
+          				if (response.statusCode !== 200 && response.statusCode !== 404) {
+          					throw new NodeApiError(this.getNode(), response.body as JsonObject, {
+          						itemIndex: i,
+          						httpCode: String(response.statusCode),
+          					});
+          				}
+
+          				returnData.push({
+          					json: returnSimplified ? simplify(accessory, device, response.body) : response.body,
+          					pairedItem: { item: i },
+          				});
+          			} catch (error) {
+          				if (this.continueOnFail()) {
+          					returnData.push({
+          						json: { error: (error as Error).message },
+          						pairedItem: { item: i },
+          					});
+          					continue;
+          				}
+          				if (error instanceof NodeOperationError) {
+          					throw new NodeOperationError(this.getNode(), error, { itemIndex: i });
+          				}
+          				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
+          			}
+          		}
+
+          		return [returnData];
+          	}
+          }
+          END_FILE
+      - name: package.json
+        run: |
+          cat > package.json <<'END_FILE'
+          {
+          	"name": "n8n-nodes-compatify",
+          	"version": "0.1.2",
+          	"publishConfig": { "access": "public" },
+          	"description": "n8n node for Compatify. Checks whether an accessory works with a specific device.",
+          	"license": "MIT",
+          	"homepage": "https://compatify.io",
+          	"keywords": [
+          		"n8n-community-node-package",
+          		"n8n",
+          		"compatify",
+          		"compatibility",
+          		"accessories",
+          		"ecommerce",
+          		"product data",
+          		"shopping"
+          	],
+          	"author": {
+          		"name": "Compatify",
+          		"email": "hello@compatify.io"
+          	},
+          	"repository": {
+          		"type": "git",
+          		"url": "git+https://github.com/CompatifyIO/n8n-nodes-compatify.git"
+          	},
+          	"bugs": {
+          		"url": "https://github.com/CompatifyIO/n8n-nodes-compatify/issues"
+          	},
+          	"scripts": {
+          		"build": "n8n-node build",
+          		"build:watch": "tsc --watch",
+          		"dev": "n8n-node dev",
+          		"lint": "n8n-node lint",
+          		"lint:fix": "n8n-node lint --fix",
+          		"release": "n8n-node release",
+          		"prepublishOnly": "n8n-node prerelease"
+          	},
+          	"files": [
+          		"dist"
+          	],
+          	"n8n": {
+          		"n8nNodesApiVersion": 1,
+          		"strict": true,
+          		"credentials": [
+          			"dist/credentials/CompatifyApi.credentials.js"
+          		],
+          		"nodes": [
+          			"dist/nodes/Compatify/Compatify.node.js"
+          		]
+          	},
+          	"devDependencies": {
+          		"@n8n/node-cli": "^1.7.4",
+          		"eslint": "9.32.0",
+          		"prettier": "3.6.2",
+          		"release-it": "^21.1.0",
+          		"typescript": "5.9.2"
+          	},
+          	"peerDependencies": {
+          		"n8n-workflow": "*"
+          	}
+          }
+          END_FILE
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+      - name: Match the lock file
+        run: |
+          node -e '
+          const fs = require("fs");
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          lock.version = lock.packages[""].version = "0.1.2";
+          fs.writeFileSync("package-lock.json", JSON.stringify(lock, null, "\t") + "\n");
+          '
+      - name: Check and build
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+      - name: Save the changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "Show the note with each answer (0.1.2)"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
+      - name: Remove this file
+        continue-on-error: true
+        run: |
+          git rm -q .github/workflows/update-n8n.yml
+          git commit -q -m "Remove the update file"
+          git push origin HEAD:main
