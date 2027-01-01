@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-compatify",
-"version": "0.1.1",
+	"version": "0.1.2",
 	"publishConfig": { "access": "public" },
 	"description": "n8n node for Compatify. Checks whether an accessory works with a specific device.",
 	"license": "MIT",

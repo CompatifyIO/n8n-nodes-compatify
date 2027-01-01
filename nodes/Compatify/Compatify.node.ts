@@ -10,6 +10,12 @@ import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workf
 
 const MIN_CONFIDENCE = 0.7;
 
+// Notes start with a label nobody needs here. The few that hold internal codes are left out.
+function readNote(notes: unknown): string | null {
+	const note = typeof notes === 'string' ? notes.replace(/^Compatify record:/, '').trim() : '';
+	return note && !/\w_\w/.test(note) ? note : null;
+}
+
 function simplify(accessory: string, device: string, data: IDataObject): IDataObject {
 	const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
 	const confirmed =
@@ -20,6 +26,7 @@ function simplify(accessory: string, device: string, data: IDataObject): IDataOb
 
 	return {
 		answer,
+		note: confirmed ? readNote(data.notes) : null,
 		accessory,
 		device,
 		source: confirmed ? (data.source_name ?? null) : null,

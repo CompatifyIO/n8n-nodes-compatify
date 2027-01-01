@@ -1,6 +1,6 @@
 # n8n-nodes-compatify
 
-This is an n8n community node for [Compatify](https://compatify.io). It checks whether an accessory works with a specific device before you list it, recommend it or buy it.
+This is a verified n8n community node for [Compatify](https://compatify.io). It checks whether an accessory works with a specific device before you list it, recommend it or buy it.
 
 It covers chargers, cables, cases, screen protectors, watch bands, earbuds, docks, SSDs, ink, filters, coffee pods, mounts and PC parts.
 
@@ -8,7 +8,9 @@ It covers chargers, cables, cases, screen protectors, watch bands, earbuds, dock
 
 ## Installation
 
-In n8n, go to **Settings**, then **Community Nodes**, then **Install**. Enter `n8n-nodes-compatify`.
+**On n8n Cloud:** open the nodes panel, search for **Compatify** and add it. If it doesn't show up, turn on **Verified Community Nodes** in your Admin Panel and restart your instance.
+
+**On your own n8n:** go to **Settings**, then **Community Nodes**, then **Install**. Enter `n8n-nodes-compatify`.
 
 See n8n's [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) for other ways to install.
 
@@ -33,7 +35,7 @@ You get back one of three answers:
 | `no` | It doesn't work |
 | `unknown` | Compatify hasn't confirmed that pair. Don't treat it as a yes or a no |
 
-You also get the source it was checked against, a confidence score and the date it was last checked. Turn off **Simplify** to get the full response.
+You also get the source it was checked against, a confidence score, the date it was last checked and a `note` when there's a limit, such as "for PS4 games only". Turn off **Simplify** to get the full response.
 
 ### Use it with an AI agent
 
@@ -41,7 +43,7 @@ Add Compatify as a tool on an **AI Agent** node and let the agent fill in **Acce
 
 ```text
 Before you recommend an accessory, check it with Compatify.
-Say yes or no first, then name the source.
+Say yes or no first, then any limit in the note, then the source.
 If the answer is unknown, say it couldn't be confirmed. Don't guess.
 ```
 
